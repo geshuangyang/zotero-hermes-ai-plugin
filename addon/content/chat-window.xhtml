@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!DOCTYPE window>
+<?xml-stylesheet href="chrome://global/skin/" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero/skin/zotero.css" type="text/css"?>
+<?xml-stylesheet
+  href="chrome://__addonRef__/content/styles/chat-window.css"
+  type="text/css"
+?>
+
+<window
+  id="__addonRef__-chat-window"
+  title="__addonName__"
+  xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+  xmlns:html="http://www.w3.org/1999/xhtml"
+  windowtype="__addonRef__-chat-window"
+  width="420"
+  height="640"
+  persist="screenX screenY width height"
+  onload="window.arguments[0].loadLock.resolve()"
+>
+  <vbox flex="1">
+    <iframe
+      xmlns="http://www.w3.org/1999/xhtml"
+      id="ym-chat-frame"
+      src="chrome://__addonRef__/content/chat.html"
+      flex="1"
+    />
+  </vbox>
+</window>

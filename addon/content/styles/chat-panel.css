@@ -1,0 +1,504 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.ym-chat-mount {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ym-chat-root {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  font-size: 13px;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #fff;
+}
+
+.ym-head {
+  padding: 10px 14px;
+  border-bottom: 1px solid #e8e8e8;
+  background: #fafbfc;
+  flex-shrink: 0;
+}
+
+.ym-head-t {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1a1a2e;
+}
+
+.ym-head-p {
+  font-size: 11px;
+  color: #999;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ym-msgs {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ym-msg {
+  max-width: 90%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  word-wrap: break-word;
+}
+
+.ym-u {
+  align-self: flex-end;
+  background: #e3f0fd;
+  border-bottom-right-radius: 2px;
+  color: #1a1a2e;
+}
+
+.ym-a {
+  align-self: flex-start;
+  background: #f3f3f5;
+  border-bottom-left-radius: 2px;
+  color: #1a1a2e;
+  line-height: 1.65;
+}
+
+.ym-s {
+  font-size: 11px;
+  color: #aaa;
+  align-self: center;
+  padding: 2px 6px;
+}
+
+.ym-code {
+  background: #1e1e2e;
+  color: #cdd6f4;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 11px;
+  overflow-x: auto;
+  margin: 3px 0;
+  white-space: pre-wrap;
+}
+
+.ym-ic {
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-family: monospace;
+  font-size: 11px;
+}
+
+.ym-foot {
+  padding: 8px 12px;
+  border-top: 1px solid #e8e8e8;
+  background: #fafbfc;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+.ym-sel {
+  font-size: 11px;
+  color: #888;
+  background: #fffbe6;
+  border: 1px solid #ffe58f;
+  border-radius: 4px;
+  padding: 4px 8px;
+  margin-bottom: 6px;
+  max-height: 34px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  display: none;
+}
+
+.ym-row {
+  display: flex;
+  gap: 6px;
+}
+
+.ym-inp {
+  flex: 1;
+  border: 1px solid #d0d0d0;
+  border-radius: 5px;
+  padding: 6px 10px;
+  font-size: 12px;
+  outline: none;
+  font-family: inherit;
+  background: #fff;
+  color: #1a1a2e;
+  pointer-events: auto;
+}
+
+.ym-inp:focus {
+  border-color: #4a90d9;
+  box-shadow: 0 0 0 2px rgba(74, 144, 217, 0.12);
+}
+
+.ym-btn {
+  background: #4a90d9;
+  color: #fff;
+  border: none;
+  border-radius: 5px;
+  padding: 6px 14px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.ym-btn:hover {
+  background: #3a7bc8;
+}
+
+.ym-btn:disabled {
+  background: #b0b0b0;
+  cursor: not-allowed;
+}
+
+.ym-empty {
+  color: #ccc;
+  text-align: center;
+  padding: 40px 20px;
+  font-size: 13px;
+  line-height: 1.8;
+  user-select: none;
+  white-space: pre-line;
+}
+
+.ym-load {
+  color: #999;
+  font-size: 11px;
+  padding: 3px 0;
+}
+
+.ym-tag {
+  display: inline-block;
+  background: #e6f7e6;
+  color: #52c41a;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  margin: 1px;
+}
+
+.ym-streaming {
+  opacity: 0.95;
+  border: 1px dashed #c8daf0;
+}
+
+.ym-thinking {
+  margin-bottom: 6px;
+  border: 1px solid #e8e8e8;
+  border-radius: 6px;
+  background: #fafafa;
+  font-size: 11px;
+}
+
+.ym-thinking summary {
+  cursor: pointer;
+  padding: 4px 8px;
+  color: #666;
+  font-weight: 500;
+}
+
+.ym-md p {
+  margin: 0.4em 0;
+}
+
+.ym-md a.ym-link {
+  color: #4a90d9;
+  text-decoration: underline;
+}
+
+.ym-md a.ym-link:hover {
+  color: #3a7bc8;
+}
+
+.ym-h4 {
+  font-size: 12.5px;
+  font-weight: 600;
+  margin: 3px 0 2px;
+}
+
+.ym-math {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  vertical-align: middle;
+}
+
+.ym-math-block {
+  display: block;
+  margin: 6px 0;
+  text-align: center;
+}
+
+.ym-math-pending .ym-math-skeleton,
+.ym-math-error-label {
+  color: #999;
+  font-size: 11px;
+}
+
+.ym-math .katex {
+  font-size: 1.05em;
+}
+
+.ym-math .katex-display {
+  margin: 0.4em 0;
+}
+
+pre.ym-code {
+  position: relative;
+  padding-top: 1.4em;
+}
+
+pre.ym-code[data-lang]::before {
+  content: attr(data-lang);
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  font-size: 9px;
+  color: #888;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ym-md table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.ym-md table td,
+.ym-md table th {
+  vertical-align: top;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: #6a9955;
+}
+
+.hljs-keyword,
+.hljs-selector-tag {
+  color: #569cd6;
+}
+
+.hljs-string,
+.hljs-regexp {
+  color: #ce9178;
+}
+
+.hljs-number,
+.hljs-literal {
+  color: #b5cea8;
+}
+
+.ym-thinking-body {
+  padding: 4px 8px 8px;
+  color: #666;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.ym-status {
+  font-size: 11px;
+  color: #999;
+  margin-bottom: 4px;
+}
+
+.ym-h1 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 6px 0 4px;
+}
+
+.ym-h2 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 5px 0 3px;
+}
+
+.ym-h3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 4px 0 2px;
+}
+
+.ym-ul,
+.ym-ol {
+  margin: 4px 0 4px 16px;
+  padding: 0;
+}
+
+.ym-li {
+  margin: 2px 0;
+}
+
+.ym-blockquote {
+  border-left: 3px solid #d0d0d0;
+  margin: 4px 0;
+  padding-left: 8px;
+  color: #555;
+}
+
+.ym-hr {
+  border: none;
+  border-top: 1px solid #e0e0e0;
+  margin: 8px 0;
+}
+
+.ym-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  margin: 6px 0;
+}
+
+.ym-table th,
+.ym-table td {
+  border: 1px solid #e0e0e0;
+  padding: 4px 6px;
+  text-align: left;
+}
+
+.ym-table th {
+  background: #f5f5f5;
+  font-weight: 600;
+}
+
+.ym-table tbody tr:nth-child(even) {
+  background: #fafafa;
+}
+
+.ym-chart {
+  margin: 6px 0;
+  padding: 6px;
+  background: #fafbfc;
+  border: 1px solid #e8e8e8;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+
+.ym-chart-pending {
+  font-size: 11px;
+  color: #999;
+  padding: 8px;
+  text-align: center;
+}
+
+.ym-mermaid {
+  margin: 6px 0;
+  padding: 6px;
+  background: #fafbfc;
+  border: 1px solid #e8e8e8;
+  border-radius: 6px;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.ym-mermaid-skeleton,
+.ym-mermaid-label {
+  font-size: 11px;
+  color: #999;
+  padding: 8px;
+  text-align: center;
+}
+
+.ym-mermaid-hint {
+  font-size: 10px;
+  color: #bbb;
+  padding: 0 8px 6px;
+  text-align: center;
+}
+
+.ym-mermaid-src {
+  margin-top: 4px;
+  max-height: 120px;
+  overflow: auto;
+}
+
+.ym-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 4px;
+  font-size: 10px;
+  color: #555;
+}
+
+.ym-chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ym-chart-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.ym-chart-hbar {
+  min-width: 100%;
+}
+
+.ym-code-pending {
+  margin: 4px 0;
+}
+
+.ym-code-pending-label {
+  font-size: 10px;
+  color: #999;
+  margin-bottom: 2px;
+}
+
+.ym-stream-tail {
+  margin: 4px 0;
+}
+
+.ym-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  background: #4a90d9;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  animation: ym-blink 1s step-end infinite;
+}
+
+@keyframes ym-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.ym-streaming-done {
+  opacity: 1;
+  border-style: solid;
+  border-color: #e8e8e8;
+}
+
+.ym-chat-root p {
+  margin: 4px 0;
+}

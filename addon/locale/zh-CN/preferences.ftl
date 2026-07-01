@@ -1,0 +1,12 @@
+pref-title = 杨梅助手设置
+pref-desc = 配置本地 Hermes AI 代理的连接参数。
+pref-hermes-path = Hermes CLI 路径
+pref-bridge-dir = 桥接目录
+pref-query-timeout = 无响应超时
+pref-query-timeout-unit = 毫秒（连续无进度更新）
+pref-reply-mode = 回复模式
+pref-reply-mode-full = 完整模式（含 memory 沉淀）
+pref-reply-mode-fast = 快速模式（跳过 memory）
+pref-poll-interval = 进度轮询间隔
+pref-poll-interval-unit = 毫秒
+pref-help = { $name } Build { $version } { $time }

@@ -1,0 +1,12 @@
+pref-title = Yangmei Settings
+pref-desc = Configure connection parameters for the local Hermes AI agent.
+pref-hermes-path = Hermes CLI path
+pref-bridge-dir = Bridge directory
+pref-query-timeout = Inactivity timeout
+pref-query-timeout-unit = ms (no progress updates)
+pref-reply-mode = Reply mode
+pref-reply-mode-full = Full (with memory)
+pref-reply-mode-fast = Fast (skip memory)
+pref-poll-interval = Progress poll interval
+pref-poll-interval-unit = ms
+pref-help = { $name } Build { $version } { $time }
