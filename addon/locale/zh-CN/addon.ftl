@@ -21,3 +21,5 @@ reader-tab-label = 杨梅
 reader-toolbar-open = 打开杨梅助手
 chat-no-reader = 请先在阅读器中打开 PDF
 chat-no-paper = 阅读器中没有打开的论文
+chat-note-title = 杨梅助手 · 对话记录
+chat-note-notice = 此笔记由杨梅助手自动维护，手动修改可能在下次对话后被覆盖。

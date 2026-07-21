@@ -10,6 +10,33 @@ function getReaderItem(reader: any): any {
   return reader.item ?? reader._item ?? null;
 }
 
+/**
+ * Reader items are usually PDF attachments, which cannot have child notes.
+ * Resolve to the parent bibliographic item when present.
+ */
+export function resolveBibliographicItem(item: any): any {
+  if (!item) return null;
+  try {
+    if (item.isAttachment?.()) {
+      const parentID = item.parentItemID ?? item.parentID;
+      if (parentID) {
+        const parent = Zotero.Items.get(parentID);
+        if (parent) return parent;
+      }
+    }
+    if (item.isNote?.()) {
+      const parentID = item.parentItemID ?? item.parentID;
+      if (parentID) {
+        const parent = Zotero.Items.get(parentID);
+        if (parent) return parent;
+      }
+    }
+  } catch {
+    /* keep original */
+  }
+  return item;
+}
+
 /** 获取当前打开的论文元数据 */
 export async function getCurrentPaper(
   win?: Window,
@@ -18,7 +45,9 @@ export async function getCurrentPaper(
     const reader = await getReaderForWindow(win);
     if (!reader) return null;
 
-    const item = getReaderItem(reader);
+    const raw = getReaderItem(reader);
+    if (!raw) return null;
+    const item = resolveBibliographicItem(raw);
     if (!item) return null;
 
     const itemData = item.toJSON();
@@ -28,6 +57,7 @@ export async function getCurrentPaper(
       year: item.getField("year") || "",
       abstract: item.getField("abstractNote") || "",
       key: itemData.key || item.key || "",
+      libraryID: item.libraryID ?? itemData.libraryID ?? 0,
       url: item.getField("url") || "",
     };
   } catch (e: any) {

@@ -44,6 +44,7 @@ export interface PaperContext {
   year: string;
   abstract: string;
   key: string;
+  libraryID: number;
   url: string;
 }
 
@@ -59,6 +60,8 @@ export interface Annotation {
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+  thinking?: string;
+  ts?: string;
 }
 
 /** Session state for a paper */

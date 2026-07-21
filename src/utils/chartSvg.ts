@@ -1,4 +1,5 @@
 import { createHtmlElement } from "./dom";
+import { readEmbedSource } from "./embedSource";
 import { queryElements } from "./queryElements";
 
 export type ChartType = "bar" | "line" | "pie";
@@ -381,10 +382,10 @@ export function hydrateChartBlocks(root: HTMLElement): void {
   const doc = root.ownerDocument!;
   const nodes = queryElements(
     root,
-    ".ym-chart[data-spec]:not([data-hydrated])",
+    ".ym-embed.ym-chart:not([data-hydrated]), .ym-chart[data-spec]:not([data-hydrated])",
   );
   for (const node of nodes) {
-    const raw = node.getAttribute("data-spec") || "";
+    const raw = readEmbedSource(node);
     const chart = renderChartFromJson(doc, raw);
     if (chart) {
       chart.setAttribute("data-hydrated", "1");

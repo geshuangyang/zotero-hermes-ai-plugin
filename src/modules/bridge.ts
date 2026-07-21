@@ -50,7 +50,7 @@ function buildHermesPrompt(opts: {
     memoryInstr,
     progressInstr,
     "回答使用 Markdown 格式（标题、列表、表格、加粗、行内代码）。公式用 LaTeX：行内 $...$，块级 $$...$$。",
-    "可用 ```mermaid 输出流程/架构图（须含完整 graph/flowchart 定义，不可仅写 style 行），用 ```chart 输出数据图（JSON: {\"type\":\"bar|line|pie\",\"title\":\"...\",\"labels\":[],\"values\":[]}）。代码块请标注语言如 ```python。",
+    "流程/架构/文本图用 ```svg 输出完整 <svg xmlns=\"http://www.w3.org/2000/svg\">...</svg>；数据图用 ```chart（JSON: {\"type\":\"bar|line|pie\",\"title\":\"...\",\"labels\":[],\"values\":[]}）。```mermaid 仅兼容旧回答，新内容请用 svg。代码块请标注语言如 ```python。",
     "生成过程中持续用 Markdown 更新 partial_answer，便于阅读器实时展示。",
     `完成后将最终回答写入 ${opts.replyPath}，`,
     '格式: {"answer": "...", "knowledge_saved": [...], "related_memories": [...]}',

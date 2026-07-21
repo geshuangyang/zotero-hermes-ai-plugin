@@ -47,7 +47,7 @@ export async function spawnHermes(
 
     return {
       pid: proc.pid,
-      wait: proc.wait.then((r: { exitCode?: number }) => ({
+      wait: proc.wait().then((r: { exitCode?: number | null }) => ({
         exitCode: r?.exitCode ?? 0,
       })),
       kill: async () => {

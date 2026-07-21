@@ -1,4 +1,5 @@
 import { config } from "../../package.json";
+import { loadChromeSubScript } from "./bundleLoader";
 import { createHtmlElement } from "./dom";
 import { queryElements } from "./queryElements";
 
@@ -27,7 +28,7 @@ export function loadKatexBundle(): Promise<void> {
   loadPromise = (async () => {
     const url = getKatexBundleUrl();
     try {
-      Services.scriptloader.loadSubScript(url, { Zotero, Services });
+      loadChromeSubScript(url);
     } catch (e: any) {
       loadPromise = null;
       throw new Error(`加载 KaTeX 脚本失败: ${e?.message || e}`);

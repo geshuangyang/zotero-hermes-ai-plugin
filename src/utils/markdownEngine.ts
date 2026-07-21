@@ -172,6 +172,32 @@ function installClassRules(md: MarkdownIt): void {
   };
 }
 
+function renderEmbedFence(
+  v: VRenderer,
+  embedClass: string,
+  content: string,
+  ymMode: "stream" | "final",
+  streamLabel: string,
+): void {
+  if (ymMode === "final") {
+    v.sDom.openTag("div", { class: `ym-embed ${embedClass}` });
+    v.sDom.openTag("template", { class: "ym-embed-src" });
+    v.sDom.appendText(content);
+    v.sDom.closeTag();
+    v.sDom.openTag("div", { class: "ym-embed-pending" });
+    v.sDom.appendText("…");
+    v.sDom.closeTag();
+    v.sDom.closeTag();
+  } else {
+    v.sDom.openTag("div", {
+      class: `ym-embed ${embedClass} ym-embed-pending`,
+    });
+    v.sDom.appendText(streamLabel);
+    v.sDom.closeTag();
+  }
+  v.sDom.appendText("\n");
+}
+
 function installFenceRule(md: MarkdownIt): void {
   const defaultFence = md.renderer.rules.fence!;
 
@@ -183,34 +209,17 @@ function installFenceRule(md: MarkdownIt): void {
     const ymMode = (env as RenderEnv).ymMode ?? "final";
 
     if (lang === "mermaid") {
-      v.sDom.openTag("div", {
-        class: "ym-mermaid",
-        "data-source": token.content,
-      });
-      v.sDom.openTag("div", { class: "ym-mermaid-skeleton" });
-      v.sDom.appendText("…");
-      v.sDom.closeTag();
-      v.sDom.closeTag();
-      v.sDom.appendText("\n");
+      renderEmbedFence(v, "ym-mermaid", token.content, ymMode, "流程图生成中…");
       return "";
     }
 
     if (lang === "chart") {
-      if (ymMode === "final") {
-        v.sDom.openTag("div", {
-          class: "ym-chart",
-          "data-spec": token.content,
-        });
-        v.sDom.openTag("div", { class: "ym-chart-pending" });
-        v.sDom.appendText("…");
-        v.sDom.closeTag();
-        v.sDom.closeTag();
-      } else {
-        v.sDom.openTag("div", { class: "ym-chart ym-chart-pending" });
-        v.sDom.appendText("图表生成中…");
-        v.sDom.closeTag();
-      }
-      v.sDom.appendText("\n");
+      renderEmbedFence(v, "ym-chart", token.content, ymMode, "图表生成中…");
+      return "";
+    }
+
+    if (lang === "svg") {
+      renderEmbedFence(v, "ym-svg", token.content, ymMode, "图形生成中…");
       return "";
     }
 
@@ -248,7 +257,7 @@ function applyYmClasses(container: ParentNode): void {
   root.querySelectorAll("h3").forEach((el) => el.classList.add("ym-h3"));
   root.querySelectorAll("h4").forEach((el) => el.classList.add("ym-h4"));
   root.querySelectorAll("pre").forEach((pre) => {
-    if (!pre.classList.contains("ym-code") && !pre.closest(".ym-mermaid")) {
+    if (!pre.classList.contains("ym-code") && !pre.closest(".ym-embed")) {
       pre.classList.add("ym-code");
       const code = pre.querySelector("code");
       const langClass = code?.className

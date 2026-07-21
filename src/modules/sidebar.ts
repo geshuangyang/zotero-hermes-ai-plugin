@@ -7,8 +7,9 @@ import { getString } from "../utils/locale";
 import { renderRichContent, renderRichContentFinal } from "../utils/richContent";
 import { StreamRenderer } from "../utils/streamRenderer";
 import { createHtmlElement } from "../utils/dom";
-import { paperSessionKey, trimHistory } from "./session";
+import { isPersistableItemKey, paperSessionKey, trimHistory } from "./session";
 import { isFastReplyMode } from "./config";
+import { loadChatFromNote, saveChatToNote } from "./chatNote";
 
 export interface PaneState {
   paneUID: string;
@@ -16,6 +17,7 @@ export interface PaneState {
   body: HTMLElement;
   mainWin: Window;
   itemKey: string;
+  libraryID: number;
   msgsByPaper: Map<string, ChatMessage[]>;
   currentPaperKey: string;
   sel: string;
@@ -29,6 +31,7 @@ const itemToPaneUID = new Map<string, string>();
 const pendingSelections = new Map<string, string>();
 const streamRenderers = new Map<string, StreamRenderer>();
 const thinkingThrottle = new Map<string, { text: string; at: number }>();
+const saveChains = new Map<string, Promise<void>>();
 
 function chatDoc(st: PaneState): Document {
   return st.root.ownerDocument!;
@@ -140,6 +143,7 @@ export function mountChatPanel(
       body: mount,
       mainWin,
       itemKey: item.key,
+      libraryID: item.libraryID ?? 0,
       msgsByPaper: new Map(),
       currentPaperKey: "",
       sel: "",
@@ -155,6 +159,7 @@ export function mountChatPanel(
     st.body = mount;
     st.mainWin = mainWin;
     st.itemKey = item.key;
+    st.libraryID = item.libraryID ?? st.libraryID;
     st.refresh = refresh;
     if (!mount.contains(st.root)) {
       mount.replaceChildren(st.root);
@@ -227,13 +232,49 @@ export function setSelectedText(text: string, reader?: any) {
   inp?.focus();
 }
 
-function switchPaperSession(st: PaneState, paperKey: string) {
+async function switchPaperSession(st: PaneState, paperKey: string) {
   if (st.currentPaperKey === paperKey) return;
   st.currentPaperKey = paperKey;
   if (!st.msgsByPaper.has(paperKey)) {
     st.msgsByPaper.set(paperKey, []);
   }
+  const msgs = st.msgsByPaper.get(paperKey)!;
+  if (msgs.length === 0 && isPersistableItemKey(paperKey)) {
+    try {
+      const loaded = await loadChatFromNote(paperKey, st.libraryID);
+      if (loaded.length > 0) {
+        st.msgsByPaper.set(paperKey, loaded);
+      }
+    } catch (e: any) {
+      Zotero.debug(`[杨梅] 从笔记恢复对话失败: ${e?.message || e}`);
+    }
+  }
   renderMessages(st);
+}
+
+function appendAssistantMessage(
+  doc: Document,
+  parent: HTMLElement,
+  msg: ChatMessage,
+) {
+  if (msg.thinking) {
+    const thinking = createHtmlElement(doc, "details");
+    thinking.className = "ym-thinking";
+    const summary = createHtmlElement(doc, "summary");
+    summary.textContent = getString("sidebar-thinking-title");
+    const thinkingBody = createHtmlElement(doc, "div");
+    thinkingBody.className = "ym-thinking-body";
+    thinking.appendChild(summary);
+    thinking.appendChild(thinkingBody);
+    parent.appendChild(thinking);
+    void renderRichContentFinal(doc, thinkingBody, msg.thinking);
+
+    const answer = createHtmlElement(doc, "div");
+    parent.appendChild(answer);
+    void renderRichContentFinal(doc, answer, msg.content);
+  } else {
+    setAssistantContent(parent, msg.content);
+  }
 }
 
 function renderMessages(st: PaneState) {
@@ -255,13 +296,29 @@ function renderMessages(st: PaneState) {
     const div = createHtmlElement(doc, "div");
     div.className = `ym-msg ym-${msg.role === "user" ? "u" : "a"}`;
     if (msg.role === "assistant") {
-      setAssistantContent(div, msg.content);
+      appendAssistantMessage(doc, div, msg);
     } else {
       div.textContent = msg.content;
     }
     msgsEl.appendChild(div);
   }
   scrollMessages(st);
+}
+
+function persistChat(st: PaneState) {
+  const paperKey = st.currentPaperKey;
+  if (!isPersistableItemKey(paperKey)) return;
+  const msgs = [...currentMsgs(st)];
+  const libraryID = st.libraryID;
+  const prev = saveChains.get(st.paneUID) ?? Promise.resolve();
+  const next = prev
+    .then(() => saveChatToNote(paperKey, msgs, libraryID))
+    .catch((e: any) => {
+      const msg = e?.message || String(e);
+      Zotero.logError?.(new Error(`[杨梅] 保存对话笔记失败: ${msg}`));
+      Zotero.debug(`[杨梅] 保存对话笔记失败: ${msg}`);
+    });
+  saveChains.set(st.paneUID, next);
 }
 
 function scrollMessages(st: PaneState) {
@@ -292,8 +349,9 @@ async function doSend(st: PaneState) {
     const paper = await getCurrentPaper(st.mainWin);
     if (paper) {
       st.paperTitle = paper.title;
+      if (paper.libraryID) st.libraryID = paper.libraryID;
       updatePaperInfo(st, paper.title);
-      switchPaperSession(st, paperSessionKey(paper.key, paper.title));
+      await switchPaperSession(st, paperSessionKey(paper.key, paper.title));
     }
 
     const msgs = currentMsgs(st);
@@ -310,6 +368,7 @@ async function doSend(st: PaneState) {
           year: "",
           abstract: "",
           key: "",
+          libraryID: st.libraryID || 0,
           url: "",
         },
         selected_text: selText || undefined,
@@ -381,7 +440,22 @@ async function finalizeStreamingReply(st: PaneState, content: string) {
   const renderer = streamRenderers.get(st.paneUID);
 
   qs(st, ".ym-streaming-status")?.remove();
-  qs(st, ".ym-streaming-thinking")?.remove();
+
+  const thinkingEl = qs(st, ".ym-streaming-thinking") as
+    | HTMLDetailsElement
+    | null;
+  const thinkingBody = qs(st, ".ym-streaming-thinking-body");
+  const cachedThinking = thinkingThrottle.get(st.paneUID)?.text;
+  if (thinkingEl && thinkingBody && cachedThinking) {
+    await renderRichContentFinal(chatDoc(st), thinkingBody, cachedThinking);
+    thinkingEl.open = false;
+    thinkingEl.classList.remove("ym-streaming-thinking");
+    thinkingBody.classList.remove("ym-streaming-thinking-body");
+  } else if (thinkingEl && !cachedThinking) {
+    // No thinking content arrived — hide empty shell
+    thinkingEl.remove();
+  }
+  thinkingThrottle.delete(st.paneUID);
 
   const answerEl = qs(st, ".ym-streaming-answer");
   if (answerEl && renderer) {
@@ -400,8 +474,15 @@ async function finalizeStreamingReply(st: PaneState, content: string) {
   }
 
   const msgs = currentMsgs(st);
-  msgs.push({ role: "assistant", content });
+  const assistantMsg: ChatMessage = {
+    role: "assistant",
+    content,
+    ts: new Date().toISOString(),
+  };
+  if (cachedThinking) assistantMsg.thinking = cachedThinking;
+  msgs.push(assistantMsg);
   st.msgsByPaper.set(st.currentPaperKey, trimHistory(msgs));
+  persistChat(st);
 
   scrollMessages(st);
 }
@@ -440,6 +521,7 @@ function updateStreamingReply(
 function removeStreamingReply(st: PaneState) {
   streamRenderers.get(st.paneUID)?.destroy();
   streamRenderers.delete(st.paneUID);
+  thinkingThrottle.delete(st.paneUID);
   qs(st, ".ym-streaming-wrap")?.remove();
 }
 
@@ -486,6 +568,7 @@ function addMsg(st: PaneState, role: "u" | "a", content: string) {
   msgs.push({
     role: role === "u" ? "user" : "assistant",
     content,
+    ts: new Date().toISOString(),
   });
   st.msgsByPaper.set(st.currentPaperKey, trimHistory(msgs));
 }
@@ -526,8 +609,9 @@ async function refreshPaperInfo(st: PaneState) {
   const paper = await getCurrentPaper(st.mainWin);
   if (paper) {
     st.paperTitle = paper.title;
+    if (paper.libraryID) st.libraryID = paper.libraryID;
     updatePaperInfo(st, paper.title);
-    switchPaperSession(st, paperSessionKey(paper.key, paper.title));
+    await switchPaperSession(st, paperSessionKey(paper.key, paper.title));
   }
 }
 
@@ -540,6 +624,8 @@ export async function refreshAllPanePaperInfo() {
 export function destroyChatPanel(paneUID: string) {
   streamRenderers.get(paneUID)?.destroy();
   streamRenderers.delete(paneUID);
+  saveChains.delete(paneUID);
+  thinkingThrottle.delete(paneUID);
   const st = paneStates.get(paneUID);
   if (st) {
     itemToPaneUID.delete(st.itemKey);

@@ -17,6 +17,7 @@ import {
   getTextFromSelectionParams,
   isReaderTabActive,
 } from "./modules/reader";
+import { getReaderToolbarIconDataUrl } from "./utils/readerIcon";
 import { registerPrefs, onPrefsLoad } from "./modules/preferenceScript";
 
 let readerListenerRegistered = false;
@@ -63,7 +64,7 @@ function registerReaderListener() {
         btn.setAttribute("title", getString("reader-toolbar-open"));
         btn.setAttribute("tabindex", "-1");
         const img = doc.createElement("img");
-        img.src = `chrome://${config.addonRef}/content/icons/favicon@0.5x.png`;
+        img.src = getReaderToolbarIconDataUrl();
         img.alt = getString("reader-tab-label");
         btn.appendChild(img);
         btn.addEventListener("click", () => {

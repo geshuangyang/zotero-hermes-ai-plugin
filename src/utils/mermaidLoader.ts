@@ -1,5 +1,7 @@
 import { config } from "../../package.json";
+import { loadChromeSubScript } from "./bundleLoader";
 import { createHtmlElement } from "./dom";
+import { readEmbedSource } from "./embedSource";
 import { queryElements } from "./queryElements";
 
 interface YangmeiMermaidApi {
@@ -15,19 +17,25 @@ function getMermaidApi(): YangmeiMermaidApi | null {
 }
 
 let loadPromise: Promise<void> | null = null;
+let loadContextKey = "";
 
 export function getMermaidBundleUrl(): string {
   return `chrome://${config.addonRef}/content/scripts/${config.addonRef}-mermaid.js`;
 }
 
-export function loadMermaidBundle(): Promise<void> {
+export function loadMermaidBundle(doc?: Document): Promise<void> {
   if (getMermaidApi()) return Promise.resolve();
-  if (loadPromise) return loadPromise;
 
+  const contextKey = doc?.defaultView
+    ? `win:${doc.defaultView}`
+    : "default";
+  if (loadPromise && loadContextKey === contextKey) return loadPromise;
+
+  loadContextKey = contextKey;
   loadPromise = (async () => {
     const url = getMermaidBundleUrl();
     try {
-      Services.scriptloader.loadSubScript(url, { Zotero, Services });
+      loadChromeSubScript(url, doc?.defaultView ?? null);
     } catch (e: any) {
       loadPromise = null;
       throw new Error(`加载 Mermaid 脚本失败: ${e?.message || e}`);
@@ -41,24 +49,22 @@ export function loadMermaidBundle(): Promise<void> {
   return loadPromise;
 }
 
-function renderMermaidPlaceholder(
+function renderMermaidSource(
   doc: Document,
   source: string,
-  message: string,
-  hint?: string,
+  note?: string,
 ): HTMLElement {
   const wrap = createHtmlElement(doc, "div");
-  wrap.className = "ym-mermaid ym-mermaid-pending";
-  const label = createHtmlElement(doc, "div");
-  label.className = "ym-mermaid-label";
-  label.textContent = message;
-  wrap.appendChild(label);
-  if (hint) {
-    const hintEl = createHtmlElement(doc, "div");
-    hintEl.className = "ym-mermaid-hint";
-    hintEl.textContent = hint;
-    wrap.appendChild(hintEl);
+  wrap.className = "ym-embed ym-mermaid ym-mermaid-src-wrap";
+  wrap.setAttribute("data-hydrated", "1");
+
+  if (note) {
+    const hint = createHtmlElement(doc, "div");
+    hint.className = "ym-mermaid-hint";
+    hint.textContent = note;
+    wrap.appendChild(hint);
   }
+
   const pre = createHtmlElement(doc, "pre");
   pre.className = "ym-code ym-mermaid-src";
   pre.textContent = source;
@@ -66,33 +72,22 @@ function renderMermaidPlaceholder(
   return wrap;
 }
 
-export function createMermaidPlaceholder(
-  doc: Document,
-  source: string,
-): HTMLElement {
-  const el = createHtmlElement(doc, "div");
-  el.className = "ym-mermaid";
-  el.setAttribute("data-source", source);
-  const skel = createHtmlElement(doc, "div");
-  skel.className = "ym-mermaid-skeleton";
-  skel.textContent = "…";
-  el.appendChild(skel);
-  return el;
-}
-
 export async function hydrateMermaidBlocks(root: HTMLElement): Promise<void> {
   const doc = root.ownerDocument!;
-  const nodes = queryElements(root, ".ym-mermaid[data-source]");
+  const nodes = queryElements(
+    root,
+    ".ym-embed.ym-mermaid:not([data-hydrated]), .ym-mermaid[data-source]:not([data-hydrated])",
+  );
   if (nodes.length === 0) return;
 
   try {
-    await loadMermaidBundle();
+    await loadMermaidBundle(doc);
   } catch (e: any) {
     Zotero.debug(`[杨梅] Mermaid 加载失败: ${e?.message || e}`);
     for (const node of nodes) {
-      const source = node.getAttribute("data-source") || "";
+      const source = readEmbedSource(node);
       node.replaceWith(
-        renderMermaidPlaceholder(doc, source, "图表加载失败", e?.message),
+        renderMermaidSource(doc, source, "Mermaid 渲染不可用，显示源码"),
       );
     }
     return;
@@ -102,13 +97,24 @@ export async function hydrateMermaidBlocks(root: HTMLElement): Promise<void> {
   if (!api) return;
 
   for (const node of nodes) {
+    const source = readEmbedSource(node);
+    if (!source.trim()) {
+      node.setAttribute("data-hydrated", "1");
+      continue;
+    }
+
+    node.setAttribute("data-source", source);
+
     try {
       await api.renderNodes([node]);
     } catch (e: any) {
       Zotero.debug(`[杨梅] Mermaid 渲染失败: ${e?.message || e}`);
-      const source = node.getAttribute("data-source") || "";
       node.replaceWith(
-        renderMermaidPlaceholder(doc, source, "图表渲染失败", e?.message),
+        renderMermaidSource(
+          doc,
+          source,
+          e?.message || "Mermaid 语法无效或不完整",
+        ),
       );
     }
   }

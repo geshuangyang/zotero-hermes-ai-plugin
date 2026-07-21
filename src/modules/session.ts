@@ -11,6 +11,11 @@ export function paperSessionKey(key: string, title: string): string {
   return `title-${Math.abs(hash)}`;
 }
 
+/** True when session key is a real Zotero item key (safe to attach a child note). */
+export function isPersistableItemKey(key: string): boolean {
+  return Boolean(key) && !key.startsWith("title-");
+}
+
 /** Trim conversation history to a maximum length */
 export function trimHistory(
   msgs: ChatMessage[],

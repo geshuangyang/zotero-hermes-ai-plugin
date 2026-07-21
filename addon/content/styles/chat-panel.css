@@ -399,6 +399,40 @@ pre.ym-code[data-lang]::before {
   overflow-x: auto;
 }
 
+.ym-embed {
+  margin: 6px 0;
+  padding: 6px;
+  background: #fafbfc;
+  border: 1px solid #e8e8e8;
+  border-radius: 6px;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.ym-embed-pending {
+  font-size: 11px;
+  color: #999;
+  padding: 8px;
+  text-align: center;
+}
+
+.ym-svg {
+  line-height: 0;
+}
+
+.ym-svg svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.ym-svg-src,
+.ym-mermaid-src {
+  margin-top: 4px;
+  max-height: 160px;
+  overflow: auto;
+}
+
 .ym-chart-pending {
   font-size: 11px;
   color: #999;

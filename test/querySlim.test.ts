@@ -10,6 +10,7 @@ describe("slimBridgeQuery", function () {
         year: "",
         abstract: "a".repeat(2000),
         key: "k",
+        libraryID: 1,
         url: "",
       },
       question: "q",

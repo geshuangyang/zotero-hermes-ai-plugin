@@ -6,6 +6,8 @@ export type FluentMessageId =
   | 'ask-yangmei'
   | 'chat-no-paper'
   | 'chat-no-reader'
+  | 'chat-note-notice'
+  | 'chat-note-title'
   | 'error-prefix'
   | 'header'
   | 'item-info-row-example-label'

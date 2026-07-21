@@ -6,6 +6,7 @@ import {
 import { hydrateMermaidBlocks } from "./mermaidLoader";
 import { hydrateMathBlocks } from "./mathLoader";
 import { hydrateChartBlocks } from "./chartSvg";
+import { hydrateSvgBlocks } from "./svgEmbed";
 import { createHtmlElement } from "./dom";
 
 export interface RenderRichContentOptions extends RenderMarkdownOptions {
@@ -24,11 +25,13 @@ export function renderRichContent(
   );
   if (options.mode === "final") {
     hydrateChartBlocks(container);
+    hydrateSvgBlocks(container);
   }
 }
 
 export async function hydrateRichBlocks(container: HTMLElement): Promise<void> {
   hydrateChartBlocks(container);
+  hydrateSvgBlocks(container);
   await hydrateMermaidBlocks(container);
   await hydrateMathBlocks(container);
 }
@@ -89,6 +92,7 @@ function openFenceLabel(openFence: string): string {
   const lang = first.slice(3).trim().toLowerCase();
   if (lang === "mermaid") return "流程图生成中…";
   if (lang === "chart") return "图表生成中…";
+  if (lang === "svg") return "图形生成中…";
   return "代码生成中…";
 }
 
@@ -111,7 +115,7 @@ export function renderStreamingContent(
       renderMarkdownToFragment(doc, split.stable, { mode: "final" }),
     );
     hydrateChartBlocks(container);
-    void hydrateMermaidBlocks(container);
+    hydrateSvgBlocks(container);
     void hydrateMathBlocks(container);
   }
 

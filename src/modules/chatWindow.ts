@@ -10,7 +10,7 @@ import {
   refreshAllPanePaperInfo,
   setSelectedText,
 } from "./sidebar";
-import { getActiveReaderWindow } from "./reader";
+import { getActiveReaderWindow, resolveBibliographicItem } from "./reader";
 
 export const CHAT_PANE_UID = "yangmei-chat-window";
 
@@ -26,7 +26,8 @@ export function getChatWindow(): Window | null {
 
 function getReaderItem(reader: any): Zotero.Item | null {
   const raw = reader?._item ?? reader?.item;
-  return raw ?? null;
+  if (!raw) return null;
+  return resolveBibliographicItem(raw) as Zotero.Item;
 }
 
 async function getItemForReader(reader?: any): Promise<Zotero.Item | null> {

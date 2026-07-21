@@ -2,134 +2,13 @@ import { assert } from "chai";
 import { renderMarkdownToFragment } from "../src/utils/markdown";
 import { splitStreamText } from "../src/utils/richContent";
 import { hydrateChartBlocks } from "../src/utils/chartSvg";
-
-function mockDocument(): Document {
-  const createEl = (tag: string): HTMLElement => {
-    const attrs: Record<string, string> = {};
-    const el: any = {
-      tagName: tag.toUpperCase(),
-      nodeType: 1,
-      className: "",
-      classList: {
-        _c: new Set<string>(),
-        add(...cls: string[]) {
-          cls.forEach((c) => this._c.add(c));
-          el.className = [...this._c].join(" ");
-        },
-        contains(c: string) {
-          return this._c.has(c);
-        },
-      },
-      children: [] as any[],
-      childNodes: [] as any[],
-      attributes: attrs,
-      appendChild(child: any) {
-        this.children.push(child);
-        this.childNodes.push(child);
-        child.parentNode = el;
-        return child;
-      },
-      append(...kids: any[]) {
-        kids.forEach((k) => this.appendChild(k));
-      },
-      replaceChildren(...kids: any[]) {
-        this.children = [];
-        this.childNodes = [];
-        kids.forEach((k) => this.appendChild(k));
-      },
-      replaceWith(next: any) {
-        if (el.parentNode) {
-          const idx = el.parentNode.children.indexOf(el);
-          el.parentNode.children.splice(idx, 1, next);
-        }
-      },
-      setAttribute(k: string, v: string) {
-        attrs[k] = v;
-        if (k === "class") el.className = v;
-      },
-      getAttribute(k: string) {
-        return attrs[k] ?? null;
-      },
-      querySelectorAll(sel: string) {
-        const all: any[] = [];
-        const walk = (n: any) => {
-          if (n.className && sel.includes(n.className.split(" ")[0])) {
-            all.push(n);
-          }
-          for (const c of n.children || []) walk(c);
-        };
-        walk({ children: [el] });
-        return all;
-      },
-      ownerDocument: null as any,
-      parentNode: null as any,
-      innerHTML: "",
-    };
-    Object.defineProperty(el, "textContent", {
-      get() {
-        if (el._text !== undefined) return el._text;
-        return (el.children || [])
-          .map((c: any) => c.textContent ?? c.text ?? "")
-          .join("");
-      },
-      set(v: string) {
-        el._text = v;
-        el.children = [];
-        el.childNodes = [];
-      },
-    });
-    Object.defineProperty(el, "innerHTML", {
-      get() {
-        return el._html || "";
-      },
-      set(v: string) {
-        el._html = v;
-      },
-    });
-    el.ownerDocument = doc;
-    return el;
-  };
-
-  const doc: any = {
-    createDocumentFragment: () => {
-      const frag = createEl("fragment") as any;
-      frag.appendChild = (child: any) => {
-        frag.children.push(child);
-        frag.childNodes.push(child);
-        return child;
-      };
-      return frag;
-    },
-    createElement: createEl,
-    createElementNS: (_ns: string, tag: string) => createEl(tag),
-    createTextNode: (text: string) => ({
-      nodeType: 3,
-      textContent: text,
-      text,
-    }),
-  };
-
-  return doc as Document;
-}
-
-function collectText(node: any): string {
-  if (!node) return "";
-  if (node.textContent !== undefined && node.children?.length === 0) {
-    return node.textContent || node.text || "";
-  }
-  return (node.children || node.childNodes || [])
-    .map((c: any) => collectText(c))
-    .join("");
-}
-
-function findByClass(node: any, cls: string): any {
-  if (node.className?.includes(cls)) return node;
-  for (const c of node.children || []) {
-    const f = findByClass(c, cls);
-    if (f) return f;
-  }
-  return null;
-}
+import { hydrateSvgBlocks } from "../src/utils/svgEmbed";
+import { readEmbedSource } from "../src/utils/embedSource";
+import {
+  collectText,
+  findByClass,
+  mockDocument,
+} from "./mockDocument";
 
 describe("renderMarkdownToFragment", function () {
   it("renders headings and bold text", function () {
@@ -192,11 +71,27 @@ describe("renderMarkdownToFragment", function () {
     );
     const container = doc.createElement("div");
     container.appendChild(frag);
-    const pending = findByClass(container, "ym-chart-pending");
+    const pending = findByClass(container, "ym-embed-pending");
     assert.isOk(pending);
   });
 
-  it("renders chart data-spec in final mode", function () {
+  it("stores chart JSON in template.ym-embed-src", function () {
+    const doc = mockDocument();
+    const frag = renderMarkdownToFragment(
+      doc,
+      '```chart\n{"type":"bar","labels":["A","B"],"values":[1,2]}\n```',
+      { mode: "final" },
+    );
+    const container = doc.createElement("div");
+    container.appendChild(frag);
+    const embed = findByClass(container, "ym-chart");
+    assert.isOk(embed);
+    const raw = readEmbedSource(embed);
+    assert.include(raw, '"labels"');
+    assert.include(raw, '"A"');
+  });
+
+  it("renders chart from template in final mode", function () {
     const doc = mockDocument();
     const frag = renderMarkdownToFragment(
       doc,
@@ -207,6 +102,24 @@ describe("renderMarkdownToFragment", function () {
     container.appendChild(frag);
     hydrateChartBlocks(container);
     assert.include(collectText(container), "A");
+  });
+
+  it("renders svg from template in final mode", function () {
+    const doc = mockDocument();
+    const frag = renderMarkdownToFragment(
+      doc,
+      '```svg\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>\n```',
+      { mode: "final" },
+    );
+    const container = doc.createElement("div");
+    container.appendChild(frag);
+    hydrateSvgBlocks(container);
+    const svgWrap = findByClass(container, "ym-svg");
+    assert.isOk(svgWrap);
+    const svg =
+      findByClass(svgWrap, "svg") ||
+      svgWrap.children.find((c: any) => c.localName === "svg");
+    assert.isOk(svg);
   });
 
   it("renders inline math placeholder", function () {
