@@ -1,7 +1,7 @@
 {
   "name": "yangmei-zotero",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "杨梅助手 - AI 研究学习伴侣，基于 Hermes 的 Zotero 智能对话插件",
   "config": {
     "addonName": "杨梅助手",

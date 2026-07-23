@@ -175,13 +175,27 @@ body {
 }
 
 .ym-empty {
-  color: #ccc;
-  text-align: center;
-  padding: 40px 20px;
+  color: #888;
+  text-align: left;
+  padding: 28px 18px;
   font-size: 13px;
-  line-height: 1.8;
+  line-height: 1.7;
   user-select: none;
   white-space: pre-line;
+  max-width: 360px;
+  margin: 12px auto;
+}
+
+.ym-empty-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: #1a1a2e;
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+.ym-empty-body {
+  color: #777;
 }
 
 .ym-load {

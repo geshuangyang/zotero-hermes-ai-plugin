@@ -10,6 +10,13 @@ import { createHtmlElement } from "../utils/dom";
 import { isPersistableItemKey, paperSessionKey, trimHistory } from "./session";
 import { isFastReplyMode } from "./config";
 import { loadChatFromNote, saveChatToNote } from "./chatNote";
+import {
+  checkHermes,
+  classifyBridgeError,
+  type HermesDoctorResult,
+} from "./hermesDoctor";
+import { setPref } from "../utils/prefs";
+import type { FluentMessageId } from "../../typings/i10n";
 
 export interface PaneState {
   paneUID: string;
@@ -23,6 +30,7 @@ export interface PaneState {
   sel: string;
   loading: boolean;
   paperTitle: string;
+  hermesStatus?: HermesDoctorResult;
   refresh?: () => void;
 }
 
@@ -56,6 +64,55 @@ function setAttr(el: HTMLElement, name: string, value: string) {
   el.setAttribute(name, value);
 }
 
+function buildEmptyGuide(doc: Document, context?: Node | null): HTMLElement {
+  const el = (tag: string) => createHtmlElement(doc, tag, context);
+  const empty = el("div");
+  empty.className = "ym-empty";
+  const title = el("div");
+  title.className = "ym-empty-title";
+  setText(title, getString("empty-guide-title"));
+  const body = el("div");
+  body.className = "ym-empty-body";
+  setText(body, getString("sidebar-empty-hint"));
+  empty.appendChild(title);
+  empty.appendChild(body);
+  return empty;
+}
+
+function userFacingErrorMessage(err: unknown): string {
+  const { code, message } = classifyBridgeError(err);
+  const map: Record<string, FluentMessageId> = {
+    "hermes-not-found": "error-hermes-not-found",
+    "hermes-spawn": "error-hermes-spawn",
+    "hermes-exit": "error-hermes-exit",
+    "hermes-timeout": "error-hermes-timeout",
+    "hermes-bad-reply": "error-hermes-bad-reply",
+    "bridge-unwritable": "error-bridge-unwritable",
+  };
+  const id = map[code];
+  if (id) {
+    try {
+      return getString(id);
+    } catch {
+      /* fall through */
+    }
+  }
+  try {
+    return getString("error-hermes-unknown", { args: { detail: message } });
+  } catch {
+    return `${getString("error-prefix")}: ${message}`;
+  }
+}
+
+async function ensureHermesReady(st: PaneState): Promise<HermesDoctorResult> {
+  const result = await checkHermes();
+  st.hermesStatus = result;
+  if (result.ok && result.resolvedPath?.includes("/")) {
+    setPref("hermesPath", result.resolvedPath);
+  }
+  return result;
+}
+
 function buildChatRoot(doc: Document, context?: Node | null): HTMLElement {
   const el = (tag: string) => createHtmlElement(doc, tag, context);
 
@@ -78,11 +135,7 @@ function buildChatRoot(doc: Document, context?: Node | null): HTMLElement {
 
   const msgs = el("div");
   msgs.className = "ym-msgs";
-
-  const empty = el("div");
-  empty.className = "ym-empty";
-  setText(empty, getString("sidebar-empty-hint"));
-  msgs.appendChild(empty);
+  msgs.appendChild(buildEmptyGuide(doc, context));
 
   const foot = el("div");
   foot.className = "ym-foot";
@@ -169,6 +222,18 @@ export function mountChatPanel(
   }
 
   void refreshPaperInfo(st);
+  void ensureHermesReady(st).then((result) => {
+    if (!result.ok && currentMsgs(st).length === 0) {
+      const msgsEl = qs(st, ".ym-msgs");
+      const body = msgsEl?.querySelector(".ym-empty-body");
+      if (body) {
+        body.textContent =
+          userFacingErrorMessage(new Error(result.detail || result.code)) +
+          "\n\n" +
+          getString("sidebar-empty-hint");
+      }
+    }
+  });
   return st;
 }
 
@@ -285,10 +350,7 @@ function renderMessages(st: PaneState) {
   msgsEl.replaceChildren();
   const msgs = currentMsgs(st);
   if (msgs.length === 0) {
-    const empty = createHtmlElement(doc, "div");
-    empty.className = "ym-empty";
-    setText(empty, getString("sidebar-empty-hint"));
-    msgsEl.appendChild(empty);
+    msgsEl.appendChild(buildEmptyGuide(doc));
     return;
   }
 
@@ -346,6 +408,11 @@ async function doSend(st: PaneState) {
   setLoading(st, true);
 
   try {
+    const doctor = await ensureHermesReady(st);
+    if (!doctor.ok) {
+      throw new Error(doctor.detail || doctor.code);
+    }
+
     const paper = await getCurrentPaper(st.mainWin);
     if (paper) {
       st.paperTitle = paper.title;
@@ -392,7 +459,7 @@ async function doSend(st: PaneState) {
     }
   } catch (e: any) {
     removeStreamingReply(st);
-    addMsg(st, "a", `${getString("error-prefix")}: ${e.message}`);
+    addMsg(st, "a", userFacingErrorMessage(e));
   } finally {
     setLoading(st, false);
   }

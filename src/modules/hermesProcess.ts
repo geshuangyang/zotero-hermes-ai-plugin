@@ -21,7 +21,25 @@ function getSubprocess(): any {
   return subprocessModule || null;
 }
 
-/** Spawn hermes CLI in background; returns null if Subprocess unavailable */
+/** Drain a pipe so a verbose child cannot block on a full buffer. */
+function drainPipe(pipe: { readString?: () => Promise<string> } | null | undefined) {
+  if (!pipe?.readString) return;
+  const loop = () => {
+    pipe
+      .readString!()
+      .then((chunk) => {
+        if (chunk) loop();
+      })
+      .catch(() => {});
+  };
+  loop();
+}
+
+/**
+ * Spawn hermes CLI in background.
+ * Prefer an absolute executable path (macOS GUI Zotero has a minimal PATH).
+ * stdout/stderr are drained to avoid pipe deadlock.
+ */
 export async function spawnHermes(
   hermesPath: string,
   args: string[],
@@ -30,12 +48,11 @@ export async function spawnHermes(
   if (!Subprocess) return null;
 
   try {
-    const command = hermesPath.includes("/")
-      ? hermesPath
-      : "/bin/sh";
-    const arguments_ = hermesPath.includes("/")
-      ? args
-      : ["-c", [hermesPath, ...args].map(shellQuote).join(" ")];
+    const useShell = !hermesPath.includes("/");
+    const command = useShell ? "/bin/sh" : hermesPath;
+    const arguments_ = useShell
+      ? ["-c", [hermesPath, ...args].map(shellQuote).join(" ")]
+      : args;
 
     const proc = await Subprocess.call({
       command,
@@ -44,6 +61,9 @@ export async function spawnHermes(
       stdout: "pipe",
       environmentAppend: true,
     });
+
+    drainPipe(proc.stdout);
+    drainPipe(proc.stderr);
 
     return {
       pid: proc.pid,

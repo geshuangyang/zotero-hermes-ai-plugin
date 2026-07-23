@@ -4,7 +4,6 @@ import type { BridgeQuery, BridgeReply, QueryCallbacks } from "./types";
 import {
   ensureBridgeDirs,
   getBridgePaths,
-  getHermesPath,
   getQueryTimeout,
   getPollInterval,
   isFastReplyMode,
@@ -20,6 +19,7 @@ import {
   setActiveHermesProcess,
   spawnHermes,
 } from "./hermesProcess";
+import { resolveHermesExecutable } from "./hermesDoctor";
 
 export { parseBridgeReply, parseBridgeProgress, uuidv4, getBridgePaths } from "./config";
 export { cancelActiveHermes } from "./hermesProcess";
@@ -33,7 +33,9 @@ function buildHermesPrompt(opts: {
   progressPath: string;
   fastMode: boolean;
 }): string {
-  const memoryInstr = "如果用户的 memory 中有相关知识（学习进度、研究方向），主动关联。回答后将关键概念存入 memory（使用 memory 工具）。";
+  const memoryInstr = opts.fastMode
+    ? "不要调用 memory 工具，不要保存知识到 memory，仅快速回答。"
+    : "如果用户的 memory 中有相关知识（学习进度、研究方向），主动关联。回答后将关键概念存入 memory（使用 memory 工具）。";
 
   const progressInstr = opts.fastMode
     ? `处理过程中可更新 ${opts.progressPath}，JSON: {"status":"...", "thinking":"...", "partial_answer":"...", "updated_at":"ISO8601"}。`
@@ -50,8 +52,9 @@ function buildHermesPrompt(opts: {
     "回答使用 Markdown 格式（标题、列表、表格、加粗、行内代码）。公式用 LaTeX：行内 $...$，块级 $$...$$。",
     "流程/架构/文本图用 ```svg 输出完整 <svg xmlns=\"http://www.w3.org/2000/svg\">...</svg>；数据图用 ```chart（JSON: {\"type\":\"bar|line|pie\",\"title\":\"...\",\"labels\":[],\"values\":[]}）。```mermaid 仅兼容旧回答，新内容请用 svg。代码块请标注语言如 ```python。",
     "生成过程中持续用 Markdown 更新 partial_answer，便于阅读器实时展示。",
-    `完成后将最终回答写入 ${opts.replyPath}，`,
-    '格式: {"answer": "...", "knowledge_saved": [...], "related_memories": [...]}',
+    `硬性要求：完成后必须将最终回答写入文件 ${opts.replyPath}（覆盖写入），`,
+    'JSON 格式且至少包含非空字符串字段 answer: {"answer": "...", "knowledge_saved": [...], "related_memories": [...]}。',
+    "不要只把答案打印到终端；Zotero 插件只读取上述 reply 文件。",
   ].join(" ");
 }
 
@@ -79,12 +82,21 @@ export async function sendQueryWithProgress(
   await cancelActiveHermes();
 
   const paths = getBridgePaths();
-  const hermesPath = getHermesPath();
+  const hermesPath = await resolveHermesExecutable();
+  if (!hermesPath) {
+    throw new Error(
+      "未找到 Hermes CLI。请安装 Hermes，并在偏好设置中填写绝对路径（macOS 上 GUI 启动的 Zotero 常找不到 PATH 中的 hermes）。",
+    );
+  }
   const idleTimeout = getQueryTimeout();
   const pollInterval = getPollInterval();
   const fastMode = isFastReplyMode();
 
-  await ensureBridgeDirs(paths);
+  try {
+    await ensureBridgeDirs(paths);
+  } catch (e: any) {
+    throw new Error(`桥接目录不可写: ${e?.message || e}`);
+  }
 
   const id = uuidv4();
   const slimmed = slimBridgeQuery(query);
@@ -126,27 +138,19 @@ export async function sendQueryWithProgress(
     Date.now() - lastActivityAt >= idleTimeout;
 
   const proc = await spawnHermes(hermesPath, hermesArgs);
+  if (!proc) {
+    throw new Error(`无法启动 Hermes 进程（路径: ${hermesPath}）`);
+  }
   setActiveHermesProcess(proc);
 
   let processFailedAt = 0;
   let processSucceededAt = 0;
 
-  const execTask = proc
-    ? proc.wait.then((r) => {
-        exitCode = r.exitCode;
-        if (exitCode !== 0) processFailedAt = Date.now();
-        else processSucceededAt = Date.now();
-      })
-    : Zotero.Utilities.Internal.exec(hermesPath, hermesArgs)
-        .then(() => {
-          exitCode = 0;
-          processSucceededAt = Date.now();
-        })
-        .catch((e: Error) => {
-          exitCode = 1;
-          processFailedAt = Date.now();
-          throw e;
-        });
+  const execTask = proc.wait.then((r) => {
+    exitCode = r.exitCode;
+    if (exitCode !== 0) processFailedAt = Date.now();
+    else processSucceededAt = Date.now();
+  });
 
   const tryFinishWithReply = async (): Promise<BridgeReply | null> => {
     const replyContent = await readFileIfExists(replyPath);
