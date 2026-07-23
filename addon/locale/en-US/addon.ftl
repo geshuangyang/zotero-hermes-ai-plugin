@@ -23,3 +23,5 @@ chat-no-reader = Open a PDF in the reader to use Yangmei
 chat-no-paper = No paper is open in the reader
 chat-note-title = Yangmei · Chat History
 chat-note-notice = This note is maintained by Yangmei. Manual edits may be overwritten after the next reply.
+chat-note-user-label = Question
+chat-note-assistant-label = Answer

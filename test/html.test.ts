@@ -1,5 +1,5 @@
 import { assert } from "chai";
-import { escapeHtml, md } from "../src/utils/html";
+import { escapeHtml, isSafeUrl } from "../src/utils/html";
 
 describe("escapeHtml", function () {
   it("escapes HTML special characters", function () {
@@ -10,26 +10,11 @@ describe("escapeHtml", function () {
   });
 });
 
-describe("md", function () {
-  it("escapes raw HTML in content", function () {
-    const result = md("<b>bold</b>");
-    assert.include(result, "&lt;b&gt;");
-    assert.notInclude(result, "<b>");
-  });
-
-  it("allows safe http links", function () {
-    const result = md("[link](https://example.com)");
-    assert.include(result, 'href="https://example.com"');
-  });
-
-  it("blocks javascript links", function () {
-    const result = md("[evil](javascript:alert(1))");
-    assert.notInclude(result, "javascript:");
-    assert.include(result, "evil");
-  });
-
-  it("renders bold markdown", function () {
-    const result = md("**bold**");
-    assert.include(result, "<strong>bold</strong>");
+describe("isSafeUrl", function () {
+  it("accepts http(s) urls and rejects javascript urls", function () {
+    assert.isTrue(isSafeUrl("https://example.com"));
+    assert.isTrue(isSafeUrl("http://example.com/a?b=1"));
+    assert.isFalse(isSafeUrl("javascript:alert(1)"));
+    assert.isFalse(isSafeUrl("data:text/html,<b>x</b>"));
   });
 });

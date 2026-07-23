@@ -1,5 +1,6 @@
 # dot files
 .DS_Store
+.cursor
 
 # Node.js
 node_modules
@@ -14,3 +15,7 @@ tsconfig.tsbuildinfo
 .scaffold
 build
 logs
+
+# Local-only materials (not part of the open-source plugin)
+infographic/
+doc/related-work-20-papers.md

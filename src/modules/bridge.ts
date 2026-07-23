@@ -33,9 +33,7 @@ function buildHermesPrompt(opts: {
   progressPath: string;
   fastMode: boolean;
 }): string {
-  const memoryInstr = opts.fastMode
-    ? "不要调用 memory 工具，不要保存知识到 memory，仅快速回答。"
-    : "如果用户的 memory 中有相关知识（学习进度、研究方向），主动关联。回答后将关键概念存入 memory（使用 memory 工具）。";
+  const memoryInstr = "如果用户的 memory 中有相关知识（学习进度、研究方向），主动关联。回答后将关键概念存入 memory（使用 memory 工具）。";
 
   const progressInstr = opts.fastMode
     ? `处理过程中可更新 ${opts.progressPath}，JSON: {"status":"...", "thinking":"...", "partial_answer":"...", "updated_at":"ISO8601"}。`
